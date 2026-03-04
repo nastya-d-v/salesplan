@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Layout Check</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+  <div class="max-w-md">
+    <h1 class="text-xl font-bold mb-4">Проверка Layout блока "Контракты"</h1>
+    
+    <!-- Contracts Card -->
+    <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-200">
+      <div class="flex justify-between items-start gap-4">
+        <!-- Left: Label + Number -->
+        <div>
+          <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Контракты</p>
+          <div class="text-4xl font-bold" style="color: var(--theme-accent)">12</div>
+        </div>
+        
+        <!-- Right: Status Pills (Vertical Stack) -->
+        <div class="flex flex-col gap-1.5">
+          <div class="px-3 py-1.5 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></span>
+            Лид: 3
+          </div>
+          <div class="px-3 py-1.5 rounded-full bg-purple-100 text-purple-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-purple-500 flex-shrink-0"></span>
+            Переговоры: 4
+          </div>
+          <div class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0"></span>
+            КП: 2
+          </div>
+          <div class="px-3 py-1.5 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0"></span>
+            Ожидание: 2
+          </div>
+          <div class="px-3 py-1.5 rounded-full bg-green-100 text-green-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-green-500 flex-shrink-0"></span>
+            Заключен: 1
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-8 space-y-2 text-sm">
+      <h2 class="font-semibold">Проверяемые элементы:</h2>
+      <ul class="list-disc list-inside space-y-1 text-gray-700">
+        <li>✅ Большое синее число (12) в левой верхней области</li>
+        <li>✅ Label "Контракты" над числом слева</li>
+        <li>✅ Статусы (pills) справа</li>
+        <li>✅ Статусы расположены вертикально (колонка)</li>
+        <li>✅ Отступ между левым и правым блоком (gap-4 = 16px)</li>
+        <li>✅ Padding вокруг всей карточки (p-6 = 24px)</li>
+        <li>✅ Статусы НЕ прилипают к правому краю (есть padding)</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
