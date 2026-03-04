@@ -67,6 +67,16 @@ const translations = {
     'status.cancelled': 'Отменено',
     'status.waiting': 'Ожидание',
     
+    // Theme names
+    'theme.blue': 'Синий',
+    'theme.green': 'Зеленый',
+    'theme.purple': 'Фиолетовый',
+    'theme.orange': 'Оранжевый',
+    'theme.red': 'Красный',
+    'theme.pink': 'Розовый',
+    'theme.teal': 'Бирюзовый',
+    'theme.indigo': 'Индиго',
+    
     // Menu
     'menu.title': 'Меню',
     'menu.language': 'Язык',
@@ -139,6 +149,20 @@ const translations = {
     'auth.noAccount': 'Нет аккаунта?',
     'auth.logout': 'Выход',
     'auth.welcome': 'Добро пожаловать',
+    'auth.signInSubtitle': 'Войдите в свой аккаунт',
+    'auth.registerSubtitle': 'Создайте новый аккаунт',
+    'auth.enterEmail': 'Введите email',
+    'auth.enterPassword': 'Введите пароль',
+    'auth.confirmPassword': 'Подтвердите пароль',
+    'auth.repeatPassword': 'Повторите пароль',
+    'auth.signIn': 'Войти',
+    'auth.signingIn': 'Вход...',
+    'auth.registerBtn': 'Зарегистрироваться',
+    'auth.registering': 'Регистрация...',
+    'auth.passwordsMismatch': 'Пароли не совпадают',
+    'auth.passwordMinLength': 'Пароль должен быть не менее 6 символов',
+    'auth.errorGeneric': 'Произошла ошибка. Попробуйте снова.',
+    'auth.checkEmail': 'Проверьте email для подтверждения аккаунта',
   },
   en: {
     // Navigation and common
@@ -207,6 +231,16 @@ const translations = {
     'status.completed': 'Completed',
     'status.cancelled': 'Cancelled',
     'status.waiting': 'Waiting',
+    
+    // Theme names
+    'theme.blue': 'Blue',
+    'theme.green': 'Green',
+    'theme.purple': 'Purple',
+    'theme.orange': 'Orange',
+    'theme.red': 'Red',
+    'theme.pink': 'Pink',
+    'theme.teal': 'Teal',
+    'theme.indigo': 'Indigo',
     
     // Menu
     'menu.title': 'Menu',
@@ -280,6 +314,20 @@ const translations = {
     'auth.noAccount': 'Don\'t have an account?',
     'auth.logout': 'Logout',
     'auth.welcome': 'Welcome',
+    'auth.signInSubtitle': 'Sign in to your account',
+    'auth.registerSubtitle': 'Create a new account',
+    'auth.enterEmail': 'Enter email',
+    'auth.enterPassword': 'Enter password',
+    'auth.confirmPassword': 'Confirm password',
+    'auth.repeatPassword': 'Repeat password',
+    'auth.signIn': 'Sign in',
+    'auth.signingIn': 'Signing in...',
+    'auth.registerBtn': 'Register',
+    'auth.registering': 'Registering...',
+    'auth.passwordsMismatch': 'Passwords do not match',
+    'auth.passwordMinLength': 'Password must be at least 6 characters',
+    'auth.errorGeneric': 'An error occurred. Please try again.',
+    'auth.checkEmail': 'Check your email to confirm your account',
   },
 };
 

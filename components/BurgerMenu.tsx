@@ -6,6 +6,7 @@ import { t } from '@/lib/i18n';
 import { Button } from './ui/Button';
 import { exportToExcel, generatePDFHTML } from '@/lib/exportUtils';
 import { getStatusLabelForDisplay } from '@/lib/utils';
+import { FlagRu, FlagUs } from './FlagIcons';
 
 interface BurgerMenuProps {
   isOpen?: boolean;
@@ -46,14 +47,14 @@ export default function BurgerMenu({ isOpen: controlledOpen, onOpenChange }: Bur
   }, [isOpen, projects, selectedCustomers.size, selectedStatuses.size]);
 
   const themes = [
-    { value: 'blue', label: '🔵 Синий', bgColor: 'bg-blue-500' },
-    { value: 'green', label: '🟢 Зеленый', bgColor: 'bg-green-500' },
-    { value: 'purple', label: '🟣 Фиолетовый', bgColor: 'bg-purple-500' },
-    { value: 'orange', label: '🟠 Оранжевый', bgColor: 'bg-orange-500' },
-    { value: 'red', label: '🔴 Красный', bgColor: 'bg-red-500' },
-    { value: 'pink', label: '🩷 Розовый', bgColor: 'bg-pink-500' },
-    { value: 'teal', label: '💎 Бирюзовый', bgColor: 'bg-teal-500' },
-    { value: 'indigo', label: '🟦 Индиго', bgColor: 'bg-indigo-500' },
+    { value: 'blue', bgColor: 'bg-blue-500' },
+    { value: 'green', bgColor: 'bg-green-500' },
+    { value: 'purple', bgColor: 'bg-purple-500' },
+    { value: 'orange', bgColor: 'bg-orange-500' },
+    { value: 'red', bgColor: 'bg-red-500' },
+    { value: 'pink', bgColor: 'bg-pink-500' },
+    { value: 'teal', bgColor: 'bg-teal-500' },
+    { value: 'indigo', bgColor: 'bg-indigo-500' },
   ];
 
   const themeColorMap: Record<string, string> = {
@@ -185,7 +186,7 @@ export default function BurgerMenu({ isOpen: controlledOpen, onOpenChange }: Bur
                   currentLanguage === 'ru' ? 'border-gray-900 bg-gray-50 shadow-md' : 'border-gray-200 hover:border-gray-300 bg-white'
                 }`}
               >
-                <span className="text-xl">🇷🇺</span>
+                <FlagRu className="w-6 h-6 shrink-0" />
                 Русский
               </button>
               <button
@@ -195,7 +196,7 @@ export default function BurgerMenu({ isOpen: controlledOpen, onOpenChange }: Bur
                   currentLanguage === 'en' ? 'border-gray-900 bg-gray-50 shadow-md' : 'border-gray-200 hover:border-gray-300 bg-white'
                 }`}
               >
-                <span className="text-xl">🇺🇸</span>
+                <FlagUs className="w-6 h-6 shrink-0" />
                 English
               </button>
             </div>
@@ -210,12 +211,12 @@ export default function BurgerMenu({ isOpen: controlledOpen, onOpenChange }: Bur
                 <button
                   key={th.value}
                   onClick={() => handleThemeChange(th.value)}
-                  className={`p-3 rounded-xl border-2 transition-all duration-200 font-medium text-sm ${
+                  className={`p-3 rounded-xl border-2 transition-all duration-200 font-medium text-sm flex flex-col items-center gap-2 ${
                     theme === th.value ? 'border-gray-900 bg-gray-50 shadow-md' : 'border-gray-200 hover:border-gray-300 bg-white'
                   }`}
                 >
-                  <div className={`w-3 h-3 rounded-full mx-auto mb-2 ${th.bgColor}`}></div>
-                  {th.label}
+                  <span className={`w-3 h-3 rounded-full shrink-0 ${th.bgColor}`} />
+                  {t(`theme.${th.value}`, currentLanguage)}
                 </button>
               ))}
             </div>

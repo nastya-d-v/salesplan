@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import { supabase, getCurrentUser } from '@/lib/supabase';
 import { useStore } from '@/lib/store';
+import { FlagRu, FlagUs } from '@/components/FlagIcons';
 import { t } from '@/lib/i18n';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -16,8 +17,6 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-
 
   useEffect(() => {
     const loadData = async () => {
@@ -39,23 +38,30 @@ export default function SettingsPage() {
   }, [router]);
 
   const handleChangePassword = async () => {
-    if (!newPassword.trim()) return;
+    const newPassword = prompt('Enter new password:');
+    if (!newPassword) return;
 
     setIsSaving(true);
     try {
-      await supabase.auth.updateUser({ password: newPassword.trim() });
-      setNewPassword('');
-    } catch (err) {
-      console.error('Failed to change password:', err);
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword.trim(),
+      });
 
+      if (error) {
+        alert('Error: ' + error.message);
+      } else {
+        alert('Password changed successfully!');
+      }
+
+    } catch (err) {
+      alert('Failed to change password');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleExportData = () => {
-    // Export feature coming soon
-
+    alert('Export feature coming soon!');
   };
 
   if (loading) {
@@ -90,16 +96,8 @@ export default function SettingsPage() {
               value={user?.email || ''}
               disabled
             />
-            <Input
-              label="Новый пароль"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Введите новый пароль"
-            />
-            <Button onClick={handleChangePassword} loading={isSaving} disabled={!newPassword.trim()}>
-              Сменить пароль
-
+            <Button onClick={handleChangePassword} loading={isSaving}>
+              Change Password
             </Button>
           </CardContent>
         </Card>
@@ -119,7 +117,7 @@ export default function SettingsPage() {
                     : 'bg-gray-200 text-gray-900 hover:bg-gray-300'
                 }`}
               >
-                🇷🇺 Русский
+                <FlagRu className="w-5 h-5 inline-block align-middle mr-1" /> Русский
               </button>
               <button
                 onClick={() => setLanguage('en')}
@@ -129,7 +127,7 @@ export default function SettingsPage() {
                     : 'bg-gray-200 text-gray-900 hover:bg-gray-300'
                 }`}
               >
-                🇬🇧 English
+                <FlagUs className="w-5 h-5 inline-block align-middle mr-1" /> English
               </button>
             </div>
           </CardContent>
@@ -138,16 +136,16 @@ export default function SettingsPage() {
         {/* Theme Section */}
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>Theme</CardTitle>
+            <CardTitle>{t('menu.theme', currentLanguage)}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              {['blue', 'green', 'purple', 'orange', 'red'].map((t) => (
+              {['blue', 'green', 'purple', 'orange', 'red'].map((themeId) => (
                 <button
-                  key={t}
-                  onClick={() => setTheme(t as any)}
+                  key={themeId}
+                  onClick={() => setTheme(themeId as any)}
                   className={`p-4 rounded-lg font-medium transition-all ${
-                    theme === t
+                    theme === themeId
                       ? 'ring-2 ring-offset-2 ring-gray-900'
                       : 'hover:scale-105'
                   }`}
@@ -158,11 +156,11 @@ export default function SettingsPage() {
                       purple: '#8b5cf6',
                       orange: '#f97316',
                       red: '#ef4444',
-                    }[t as string],
+                    }[themeId],
                     color: 'white',
                   }}
                 >
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
+                  {t(`theme.${themeId}`, currentLanguage)}
                 </button>
               ))}
             </div>

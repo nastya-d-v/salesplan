@@ -6,10 +6,11 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/lib/store';
 import { authThemeColors } from '@/lib/authThemeColors';
+import { t } from '@/lib/i18n';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const theme = useStore((state) => state.theme);
+  const { theme, currentLanguage } = useStore((state) => ({ theme: state.theme, currentLanguage: state.currentLanguage }));
   const colors = authThemeColors[theme] || authThemeColors.blue;
 
   const [email, setEmail] = useState('');
@@ -23,12 +24,12 @@ export default function RegisterPage() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError('Пароли не совпадают');
+      setError(t('auth.passwordsMismatch', currentLanguage));
       return;
     }
 
     if (password.length < 6) {
-      setError('Пароль должен быть не менее 6 символов');
+      setError(t('auth.passwordMinLength', currentLanguage));
       return;
     }
 
@@ -43,10 +44,10 @@ export default function RegisterPage() {
       if (error) {
         setError(error.message);
       } else {
-        router.push('/auth/login?message=Проверьте email для подтверждения аккаунта');
+        router.push('/auth/login?registered=1');
       }
     } catch (err) {
-      setError('Произошла ошибка. Попробуйте снова.');
+      setError(t('auth.errorGeneric', currentLanguage));
     } finally {
       setLoading(false);
     }
@@ -78,10 +79,10 @@ export default function RegisterPage() {
             </svg>
           </div>
           <h1 className="text-3xl font-bold mb-2" style={{ color: colors.title }}>
-            Добро пожаловать
+            {t('auth.welcome', currentLanguage)}
           </h1>
           <p className="text-base" style={{ color: colors.subtitle }}>
-            Создайте новый аккаунт
+            {t('auth.registerSubtitle', currentLanguage)}
           </p>
         </div>
 
@@ -97,11 +98,11 @@ export default function RegisterPage() {
           <form onSubmit={handleRegister} className="space-y-5">
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
-                Email
+                {t('auth.email', currentLanguage)}
               </label>
               <input
                 type="email"
-                placeholder="Введите email"
+                placeholder={t('auth.enterEmail', currentLanguage)}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -112,11 +113,11 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
-                Пароль
+                {t('auth.password', currentLanguage)}
               </label>
               <input
                 type="password"
-                placeholder="Введите пароль"
+                placeholder={t('auth.enterPassword', currentLanguage)}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -127,11 +128,11 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
-                Подтвердите пароль
+                {t('auth.confirmPassword', currentLanguage)}
               </label>
               <input
                 type="password"
-                placeholder="Повторите пароль"
+                placeholder={t('auth.repeatPassword', currentLanguage)}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -155,18 +156,18 @@ export default function RegisterPage() {
                 boxShadow: colors.buttonShadow,
               }}
             >
-              {loading ? 'Регистрация...' : 'Зарегистрироваться'}
+              {loading ? t('auth.registering', currentLanguage) : t('auth.registerBtn', currentLanguage)}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm" style={{ color: colors.subtitle }}>
-            Уже есть аккаунт?{' '}
+            {t('auth.alreadyHaveAccount', currentLanguage)}{' '}
             <Link
               href="/auth/login"
               className="font-semibold hover:underline"
               style={{ color: colors.link }}
             >
-              Войти
+              {t('auth.signIn', currentLanguage)}
             </Link>
           </p>
         </div>

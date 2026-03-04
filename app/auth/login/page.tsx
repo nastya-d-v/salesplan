@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/lib/store';
 import { authThemeColors } from '@/lib/authThemeColors';
+import { t } from '@/lib/i18n';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
-  const theme = useStore((state) => state.theme);
+  const searchParams = useSearchParams();
+  const { theme, currentLanguage } = useStore((state) => ({ theme: state.theme, currentLanguage: state.currentLanguage }));
+  const showRegisteredMessage = searchParams.get('registered') === '1';
   const colors = authThemeColors[theme] || authThemeColors.blue;
 
   const [email, setEmail] = useState('');
@@ -34,7 +37,7 @@ export default function LoginPage() {
         router.push('/dashboard');
       }
     } catch (err) {
-      setError('Произошла ошибка. Попробуйте снова.');
+      setError(t('auth.errorGeneric', currentLanguage));
     } finally {
       setLoading(false);
     }
@@ -64,10 +67,10 @@ export default function LoginPage() {
             </svg>
           </div>
           <h1 className="text-3xl font-bold mb-2" style={{ color: colors.title }}>
-            Добро пожаловать
+            {t('auth.welcome', currentLanguage)}
           </h1>
           <p className="text-base" style={{ color: colors.subtitle }}>
-            Войдите в свой аккаунт
+            {t('auth.signInSubtitle', currentLanguage)}
           </p>
         </div>
 
@@ -81,13 +84,18 @@ export default function LoginPage() {
           }}
         >
           <form onSubmit={handleLogin} className="space-y-5">
+            {showRegisteredMessage && (
+              <div className="text-sm text-green-700 bg-green-50 p-3 rounded-xl">
+                {t('auth.checkEmail', currentLanguage)}
+              </div>
+            )}
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
-                Email
+                {t('auth.email', currentLanguage)}
               </label>
               <input
                 type="email"
-                placeholder="Введите email"
+                placeholder={t('auth.enterEmail', currentLanguage)}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -98,11 +106,11 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
-                Пароль
+                {t('auth.password', currentLanguage)}
               </label>
               <input
                 type="password"
-                placeholder="Введите пароль"
+                placeholder={t('auth.enterPassword', currentLanguage)}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -126,22 +134,32 @@ export default function LoginPage() {
                 boxShadow: colors.buttonShadow,
               }}
             >
-              {loading ? 'Вход...' : 'Войти'}
+              {loading ? t('auth.signingIn', currentLanguage) : t('auth.signIn', currentLanguage)}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm" style={{ color: colors.subtitle }}>
-            Нет аккаунта?{' '}
+            {t('auth.noAccount', currentLanguage)}{' '}
             <Link
               href="/auth/register"
               className="font-semibold hover:underline"
               style={{ color: colors.link }}
             >
-              Зарегистрироваться
+              {t('auth.registerBtn', currentLanguage)}
             </Link>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">
+      <div className="animate-pulse text-gray-500">Loading...</div>
+    </div>}>
+      <LoginForm />
+    </Suspense>
   );
 }
