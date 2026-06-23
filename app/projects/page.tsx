@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import { supabase, getCurrentUser } from '@/lib/supabase';
 import { projectService } from '@/lib/services/projectService';
 import { useStore } from '@/lib/store';
-import { formatCurrency, getStatusColor } from '@/lib/utils';
+import { formatCurrency, getStatusColor, filterProjectsByMenu } from '@/lib/utils';
 import { useTheme } from '@/components/ThemeProvider';
 import { t } from '@/lib/i18n';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -18,7 +18,7 @@ import type { Project, ProjectStatus } from '@/lib/types';
 
 export default function ProjectsPage() {
   const router = useRouter();
-  const { projects, setProjects, currentLanguage, addProject, updateProject, deleteProject, theme } = useStore();
+  const { projects, setProjects, currentLanguage, addProject, updateProject, deleteProject, theme, projectMenuFilters } = useStore();
   const { accentColor } = useTheme();
 
   const themeColors: Record<string, { button: string; buttonHover: string; dialogBg: string; dialogHeader: string }> = {
@@ -47,26 +47,27 @@ export default function ProjectsPage() {
   const [user, setUser] = useState<any>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const loadDataRef = useRef<(() => Promise<void>) | null>(null);
 
+  const visibleProjects = useMemo(
+    () => filterProjectsByMenu(projects, projectMenuFilters),
+    [projects, projectMenuFilters],
+  );
 
   useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let userId: string | null = null;
+
     const loadData = async () => {
+      if (!userId) return;
+      setLoading(true);
       try {
-        const currentUser = await getCurrentUser();
-        if (!currentUser) {
-          router.push('/auth/login');
-          return;
-        }
-        setUser(currentUser);
-        const userProjects = await projectService.getProjects(currentUser.id);
-        
-        // Сортируем по дате создания (новые сверху)
+        const userProjects = await projectService.getProjects(userId);
         const sortedProjects = [...userProjects].sort((a, b) => {
           const dateA = new Date(a.created_at || 0).getTime();
           const dateB = new Date(b.created_at || 0).getTime();
-          return dateB - dateA; // Новые сверху
+          return dateB - dateA;
         });
-        
         setProjects(sortedProjects);
       } catch (error) {
         console.error('Failed to load projects:', error);
@@ -75,7 +76,40 @@ export default function ProjectsPage() {
       }
     };
 
-    loadData();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') loadData();
+    };
+
+    (async () => {
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        router.push('/auth/login');
+        return;
+      }
+      userId = currentUser.id;
+      loadDataRef.current = loadData;
+      setUser(currentUser);
+      setLoading(true);
+      await loadData();
+
+      channel = supabase
+        .channel('projects-list')
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'projects',
+          filter: `user_id=eq.${currentUser.id}`,
+        }, () => loadData())
+        .subscribe();
+
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    })();
+
+    return () => {
+      loadDataRef.current = null;
+      channel?.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [router, setProjects]);
 
   const handleOpenDialog = (project?: Project) => {
@@ -188,7 +222,20 @@ export default function ProjectsPage() {
           <h1 className="text-3xl font-bold text-gray-900">
             {t('project.title', currentLanguage)}s
           </h1>
-          <button
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => loadDataRef.current?.()}
+              disabled={loading}
+              title={t('form.refresh', currentLanguage)}
+              className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 transition-colors"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={loading ? 'animate-spin' : ''}>
+                <path d="M23 4v6h-6M1 20v-6h6" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+            </button>
+            <button
             onClick={() => handleOpenDialog()}
             className={`w-12 h-12 rounded-full ${colors.button} ${colors.buttonHover} flex items-center justify-center text-white shadow-lg transition-colors`}
             title={t('project.add', currentLanguage)}
@@ -198,13 +245,18 @@ export default function ProjectsPage() {
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
           </button>
+          </div>
         </div>
 
         <Card>
           <CardContent className="p-0">
-            {projects.length === 0 ? (
+            {visibleProjects.length === 0 ? (
               <div className="text-center py-8">
-                <p className="text-gray-500">{t('msg.noData', currentLanguage)}</p>
+                <p className="text-gray-500">
+                  {projects.length === 0
+                    ? t('msg.noData', currentLanguage)
+                    : t('dashboard.noMatchingContracts', currentLanguage)}
+                </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -220,7 +272,7 @@ export default function ProjectsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {projects.map((project) => (
+                    {visibleProjects.map((project) => (
                       <tr key={project.id} className="border-b border-gray-100 hover:bg-gray-50">
                         <td className="py-3 px-4">{project.contract_name}</td>
                         <td className="py-3 px-4">{project.customer_name}</td>

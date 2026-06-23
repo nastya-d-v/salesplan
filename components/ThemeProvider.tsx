@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useLayoutEffect, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useStore } from '@/lib/store';
+import { persistUiLocale, readLocaleFromPersistence } from '@/lib/syncPersistedLocale';
 
 const themeAccentColors: Record<string, string> = {
   'blue': '#2563eb',
@@ -27,6 +28,7 @@ export function useTheme() {
 
 export default function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useStore((state) => state.theme);
+  const currentLanguage = useStore((state) => state.currentLanguage);
   const accentColor = themeAccentColors[theme] || themeAccentColors['blue'];
   const contextValue = useMemo(() => ({ theme, accentColor }), [theme, accentColor]);
 
@@ -40,6 +42,30 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     'teal': 'linear-gradient(135deg, #f0fdfa 0%, #e0f9f7 100%)',
     'indigo': 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)',
   };
+
+  const syncLocaleFromPersistence = React.useCallback(() => {
+    const fromDisk = readLocaleFromPersistence();
+    if (fromDisk !== null) {
+      persistUiLocale(fromDisk);
+      if (fromDisk !== useStore.getState().currentLanguage) {
+        useStore.getState().setLanguage(fromDisk);
+      }
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    syncLocaleFromPersistence();
+  }, [syncLocaleFromPersistence]);
+
+  useEffect(() => {
+    return useStore.persist.onFinishHydration(() => {
+      syncLocaleFromPersistence();
+    });
+  }, [syncLocaleFromPersistence]);
+
+  useLayoutEffect(() => {
+    document.documentElement.lang = currentLanguage === 'en' ? 'en' : 'ru';
+  }, [currentLanguage]);
 
   useLayoutEffect(() => {
     const bgGradient = themeBackgrounds[theme];

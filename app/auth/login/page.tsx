@@ -2,7 +2,7 @@
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/lib/store';
 import { authThemeColors } from '@/lib/authThemeColors';
@@ -10,9 +10,7 @@ import { t } from '@/lib/i18n';
 
 function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { theme, currentLanguage } = useStore((state) => ({ theme: state.theme, currentLanguage: state.currentLanguage }));
-  const showRegisteredMessage = searchParams.get('registered') === '1';
   const colors = authThemeColors[theme] || authThemeColors.blue;
 
   const [email, setEmail] = useState('');
@@ -84,11 +82,6 @@ function LoginForm() {
           }}
         >
           <form onSubmit={handleLogin} className="space-y-5">
-            {showRegisteredMessage && (
-              <div className="text-sm text-green-700 bg-green-50 p-3 rounded-xl">
-                {t('auth.checkEmail', currentLanguage)}
-              </div>
-            )}
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
                 {t('auth.email', currentLanguage)}
@@ -105,9 +98,18 @@ function LoginForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
-                {t('auth.password', currentLanguage)}
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-semibold" style={{ color: colors.title }}>
+                  {t('auth.password', currentLanguage)}
+                </label>
+                <Link
+                  href="/auth/forgot-password"
+                  className="text-sm font-medium hover:underline"
+                  style={{ color: colors.link }}
+                >
+                  {t('auth.forgotPassword', currentLanguage)}
+                </Link>
+              </div>
               <input
                 type="password"
                 placeholder={t('auth.enterPassword', currentLanguage)}

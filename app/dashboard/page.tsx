@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import ContractCard from '@/components/ContractCard';
 import { supabase, getCurrentUser } from '@/lib/supabase';
 import { projectService } from '@/lib/services/projectService';
 import { useStore } from '@/lib/store';
-import { calculateProjectMetrics, formatCurrency, getThemeAccentColor, getStatusLabelForDisplay, normalizeStatusForFilter } from '@/lib/utils';
+import { calculateProjectMetrics, formatCurrency, getThemeAccentColor, getStatusLabelForDisplay, normalizeStatusForFilter, filterProjectsByMenu } from '@/lib/utils';
+import { getUserDisplayName } from '@/lib/authUtils';
 import { t } from '@/lib/i18n';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -18,7 +19,7 @@ import type { Project, ProjectStatus } from '@/lib/types';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { projects, setProjects, metrics, setMetrics, currentLanguage, addProject, updateProject, deleteProject, theme } = useStore();
+  const { projects, setProjects, metrics, setMetrics, currentLanguage, addProject, updateProject, deleteProject, theme, projectMenuFilters, setProjectMenuFilters, clearProjectMenuFilters } = useStore();
   const accentColor = getThemeAccentColor(theme);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
@@ -29,6 +30,61 @@ export default function DashboardPage() {
   const [showDialog, setShowDialog] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const loadDataRef = useRef<(() => Promise<void>) | null>(null);
+
+  const menuFilteredProjects = useMemo(
+    () => filterProjectsByMenu(projects, projectMenuFilters),
+    [projects, projectMenuFilters],
+  );
+
+  const filteredProjects = useMemo(
+    () =>
+      statusFilter
+        ? menuFilteredProjects.filter((p) => normalizeStatusForFilter(p.status) === statusFilter)
+        : menuFilteredProjects,
+    [menuFilteredProjects, statusFilter],
+  );
+
+  const pickStatusFilter = (status: string | null) => {
+    if (status !== null) {
+      setProjectMenuFilters({ statuses: [] });
+    }
+    setStatusFilter(status);
+  };
+
+  const clearAllFilters = () => {
+    setStatusFilter(null);
+    clearProjectMenuFilters();
+  };
+
+  const hasMenuFilter =
+    projectMenuFilters.customers.length > 0 || projectMenuFilters.statuses.length > 0;
+
+  const hasActiveFilter = hasMenuFilter || statusFilter !== null;
+
+  const activeFilterLabels = useMemo(() => {
+    const parts: string[] = [];
+    projectMenuFilters.customers.forEach((customer) => parts.push(customer));
+    projectMenuFilters.statuses.forEach((status) =>
+      parts.push(getStatusLabelForDisplay(status, currentLanguage)),
+    );
+    if (statusFilter) {
+      parts.push(getStatusLabelForDisplay(statusFilter, currentLanguage));
+    }
+    return parts;
+  }, [projectMenuFilters, statusFilter, currentLanguage]);
+
+  const statusBreakdownMetrics = useMemo(() => {
+    if (!metrics) return null;
+    if (!hasMenuFilter) return metrics;
+    return calculateProjectMetrics(menuFilteredProjects);
+  }, [metrics, menuFilteredProjects, hasMenuFilter]);
+
+  const displayMetrics = useMemo(() => {
+    if (!metrics) return null;
+    if (!statusFilter && !hasMenuFilter) return metrics;
+    return calculateProjectMetrics(filteredProjects);
+  }, [metrics, statusFilter, filteredProjects, hasMenuFilter]);
 
   const themeColors: Record<string, { button: string; buttonHover: string; dialogBg: string; dialogHeader: string }> = {
     'blue': { button: 'bg-blue-600', buttonHover: 'hover:bg-blue-700', dialogBg: 'bg-blue-100', dialogHeader: 'from-blue-200 to-blue-100' },
@@ -52,46 +108,63 @@ export default function DashboardPage() {
   });
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        console.log('📊 Загружаем данные Dashboard...');
-        const currentUser = await getCurrentUser();
-        
-        if (!currentUser) {
-          console.log('❌ Пользователь не авторизован');
-          router.push('/auth/login');
-          return;
-        }
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let userId: string | null = null;
 
-        console.log('✅ Пользователь авторизован:', currentUser.id);
-        setUser(currentUser);
-        
-        console.log('📥 Загружаем проекты...');
-        const userProjects = await projectService.getProjects(currentUser.id);
-        console.log('✅ Проекты загружены:', userProjects.length);
-        
-        // Сортируем по дате создания (новые сверху)
+    const loadData = async () => {
+      if (!userId) return;
+      setLoading(true);
+      try {
+        const userProjects = await projectService.getProjects(userId);
         const sortedProjects = [...userProjects].sort((a, b) => {
           const dateA = new Date(a.created_at || 0).getTime();
           const dateB = new Date(b.created_at || 0).getTime();
-          return dateB - dateA; // Новые сверху
+          return dateB - dateA;
         });
-        
         setProjects(sortedProjects);
-        
-        const dashboardMetrics = calculateProjectMetrics(userProjects);
-        setMetrics(dashboardMetrics);
-        console.log('✅ Метрики рассчитаны');
+        setMetrics(calculateProjectMetrics(userProjects));
       } catch (error) {
-        console.error('❌ Ошибка при загрузке данных:', error);
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        setError(errorMsg);
+        console.error('Ошибка при загрузке данных:', error);
+        setError(error instanceof Error ? error.message : String(error));
       } finally {
         setLoading(false);
       }
     };
 
-    loadData();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') loadData();
+    };
+
+    (async () => {
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        router.push('/auth/login');
+        return;
+      }
+      userId = currentUser.id;
+      loadDataRef.current = loadData;
+      setUser(currentUser);
+      setLoading(true);
+      await loadData();
+
+      channel = supabase
+        .channel('dashboard-projects')
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'projects',
+          filter: `user_id=eq.${currentUser.id}`,
+        }, () => loadData())
+        .subscribe();
+
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    })();
+
+    return () => {
+      loadDataRef.current = null;
+      channel?.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [router, setProjects, setMetrics]);
 
   const handleOpenDialog = (project?: Project) => {
@@ -247,15 +320,27 @@ export default function DashboardPage() {
       <Navigation />
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
+        <div className="mb-8 flex items-center justify-between gap-4">
           <p className="text-xl sm:text-2xl font-semibold" style={{ color: accentColor }}>
-            {t('dashboard.welcome', currentLanguage)}, {user?.email}
-
+            {t('dashboard.welcome', currentLanguage)}, {getUserDisplayName(user)}
           </p>
+          <button
+            type="button"
+            onClick={() => loadDataRef.current?.()}
+            disabled={loading}
+            title={t('form.refresh', currentLanguage)}
+            className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 transition-colors"
+            aria-label={t('form.refresh', currentLanguage)}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={loading ? 'animate-spin' : ''}>
+              <path d="M23 4v6h-6M1 20v-6h6" />
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+            </svg>
+          </button>
         </div>
 
         {/* Metrics Grid */}
-        {metrics && (
+        {displayMetrics && (
           <div key={theme} className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 lg:auto-rows-fr">
             {/* Left Column - 3 metrics */}
             <div className="space-y-4 flex flex-col">
@@ -265,27 +350,37 @@ export default function DashboardPage() {
                   <div className="flex-shrink-0">
                     <p className="text-xs text-gray-500 uppercase tracking-wider mb-3">{t('dashboard.total', currentLanguage)}</p>
 
-                    <div className="text-7xl font-bold tabular-nums" style={{ color: accentColor }}>{metrics.totalProjects}</div>
+                    <div className="text-7xl font-bold tabular-nums" style={{ color: accentColor }}>{displayMetrics.totalProjects}</div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 flex-1 min-w-0">
-                    {Object.entries(metrics.projectsByStatus).map(([status, count]) => {
+                    <button
+                      type="button"
+                      onClick={() => pickStatusFilter(null)}
+                      className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start bg-slate-100 text-slate-700 ${statusFilter === null ? 'ring-2 ring-offset-2 ring-slate-400' : ''}`}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-slate-500 flex-shrink-0"></span>
+                      {t('dashboard.all', currentLanguage)}: {statusBreakdownMetrics!.totalProjects}
+                    </button>
+                    {Object.entries(statusBreakdownMetrics!.projectsByStatus).map(([status, count]) => {
                       if (count === 0) return null;
                       
-                      const statusColors: Record<string, { bg: string; text: string; dot: string }> = {
-                        'lead': { bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-500' },
-                        'negotiations': { bg: 'bg-purple-100', text: 'text-purple-700', dot: 'bg-purple-500' },
-                        'Commercial Proposal': { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500' },
-                        'commercial': { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500' },
-                        'waiting': { bg: 'bg-orange-100', text: 'text-orange-700', dot: 'bg-orange-500' },
-                        'Signed': { bg: 'bg-emerald-100', text: 'text-emerald-700', dot: 'bg-emerald-500' },
-                        'Execution': { bg: 'bg-cyan-100', text: 'text-cyan-700', dot: 'bg-cyan-500' },
-                        'Completed': { bg: 'bg-red-100', text: 'text-red-700', dot: 'bg-red-500' },
-                        'completed': { bg: 'bg-red-100', text: 'text-red-700', dot: 'bg-red-500' },
+                      const statusColors: Record<string, { bg: string; text: string; dot: string; ring: string }> = {
+                        'lead': { bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-500', ring: 'ring-blue-400' },
+                        'negotiations': { bg: 'bg-purple-100', text: 'text-purple-700', dot: 'bg-purple-500', ring: 'ring-purple-400' },
+                        'Commercial Proposal': { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500', ring: 'ring-amber-400' },
+                        'commercial': { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500', ring: 'ring-amber-400' },
+                        'waiting': { bg: 'bg-orange-100', text: 'text-orange-700', dot: 'bg-orange-500', ring: 'ring-orange-400' },
+                        'Signed': { bg: 'bg-emerald-100', text: 'text-emerald-700', dot: 'bg-emerald-500', ring: 'ring-emerald-400' },
+                        'Execution': { bg: 'bg-cyan-100', text: 'text-cyan-700', dot: 'bg-cyan-500', ring: 'ring-cyan-400' },
+                        'Completed': { bg: 'bg-red-100', text: 'text-red-700', dot: 'bg-red-500', ring: 'ring-red-400' },
+                        'completed': { bg: 'bg-red-100', text: 'text-red-700', dot: 'bg-red-500', ring: 'ring-red-400' },
                       };
                       
                       const statusKey = String(status || '').trim().toLowerCase();
                       const isWaiting = statusKey.includes('waiting');
-                      const colors = statusColors[status] || statusColors[statusKey] || (isWaiting ? { bg: 'bg-orange-100', text: 'text-orange-700', dot: 'bg-orange-500' } : { bg: 'bg-gray-100', text: 'text-gray-700', dot: 'bg-gray-500' });
+                      const colors = statusColors[status] || statusColors[statusKey] || (isWaiting
+                        ? { bg: 'bg-orange-100', text: 'text-orange-700', dot: 'bg-orange-500', ring: 'ring-orange-400' }
+                        : { bg: 'bg-gray-100', text: 'text-gray-700', dot: 'bg-gray-500', ring: 'ring-gray-400' });
                       const displayLabel = getStatusLabelForDisplay(status, currentLanguage);
 
                       
@@ -294,8 +389,8 @@ export default function DashboardPage() {
                         <button
                           key={status}
                           type="button"
-                          onClick={() => setStatusFilter(isSelected ? null : status)}
-                          className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start ${colors.bg} ${colors.text} ${isSelected ? 'ring-2 ring-offset-2 ring-gray-600' : ''}`}
+                          onClick={() => pickStatusFilter(status)}
+                          className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start ${colors.bg} ${colors.text} ${isSelected ? `ring-2 ring-offset-2 ${colors.ring}` : ''}`}
                         >
                           <span className={`w-2 h-2 rounded-full ${colors.dot} flex-shrink-0`}></span>
                           {displayLabel}: {count}
@@ -310,7 +405,7 @@ export default function DashboardPage() {
                 <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{t('dashboard.totalAmount', currentLanguage)}</p>
                 <div className="flex justify-between items-center">
                   <div className="text-4xl font-bold text-orange-600">
-                    {formatCurrency(metrics.totalRevenue, currentLanguage === 'en' ? 'USD' : 'RUB')}
+                    {formatCurrency(displayMetrics.totalRevenue, currentLanguage === 'en' ? 'USD' : 'RUB')}
                   </div>
                   <div className="w-14 h-14 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
                     <div className="w-10 h-10 rounded-full bg-orange-600 flex items-center justify-center text-white text-xl font-bold">
@@ -325,7 +420,7 @@ export default function DashboardPage() {
                 <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{t('dashboard.profit', currentLanguage)}</p>
                 <div className="flex justify-between items-center">
                   <div className="text-4xl font-bold text-green-600">
-                    {formatCurrency(metrics.totalProfit, currentLanguage === 'en' ? 'USD' : 'RUB')}
+                    {formatCurrency(displayMetrics.totalProfit, currentLanguage === 'en' ? 'USD' : 'RUB')}
 
                   </div>
                   <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
@@ -492,18 +587,29 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {statusFilter && (
+              {hasActiveFilter && (
                 <p className="text-sm text-gray-600 mb-2">
-                  {t('dashboard.filter', currentLanguage)}: {getStatusLabelForDisplay(statusFilter, currentLanguage)} —{' '}
-                  <button type="button" onClick={() => setStatusFilter(null)} className="text-blue-600 hover:underline font-medium">
-                    {t('form.reset', currentLanguage)}
-
+                  {t('dashboard.filter', currentLanguage)}: {activeFilterLabels.join(', ')} —{' '}
+                  <button type="button" onClick={clearAllFilters} className="text-blue-600 hover:underline font-medium">
+                    {t('dashboard.showAllContracts', currentLanguage)}
                   </button>
                 </p>
               )}
-              {projects
-                .filter((p) => !statusFilter || normalizeStatusForFilter(p.status) === statusFilter)
-                .map((project) => (
+              {filteredProjects.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">{t('dashboard.noMatchingContracts', currentLanguage)}</p>
+                  {hasActiveFilter && (
+                    <button
+                      type="button"
+                      onClick={clearAllFilters}
+                      className="mt-3 text-blue-600 hover:underline font-medium text-sm"
+                    >
+                      {t('dashboard.showAllContracts', currentLanguage)}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                filteredProjects.map((project) => (
                 <ContractCard 
                   key={`${project.id}-${theme}`}
                   project={project} 
@@ -518,7 +624,8 @@ export default function DashboardPage() {
                     setMetrics(dashboardMetrics);
                   }}
                 />
-              ))}
+              ))
+              )}
             </div>
           )}
         </div>

@@ -17,14 +17,13 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let userId: string | null = null;
+
     const loadData = async () => {
+      if (!userId) return;
       try {
-        const currentUser = await getCurrentUser();
-        if (!currentUser) {
-          router.push('/auth/login');
-          return;
-        }
-        const userProjects = await projectService.getProjects(currentUser.id);
+        const userProjects = await projectService.getProjects(userId);
         setProjects(userProjects);
       } catch (error) {
         console.error('Failed to load projects:', error);
@@ -33,7 +32,37 @@ export default function AnalyticsPage() {
       }
     };
 
-    loadData();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') loadData();
+    };
+
+    (async () => {
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        router.push('/auth/login');
+        return;
+      }
+      userId = currentUser.id;
+      setLoading(true);
+      await loadData();
+
+      channel = supabase
+        .channel('analytics-projects')
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'projects',
+          filter: `user_id=eq.${currentUser.id}`,
+        }, () => loadData())
+        .subscribe();
+
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    })();
+
+    return () => {
+      channel?.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [router, setProjects]);
 
   const getStatusData = () => {

@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { persistUiLocale } from './syncPersistedLocale';
+import type { ProjectMenuFilters } from './utils';
 import type { Project, Category, Tag, Income, Expense, DashboardMetrics } from './types';
 
 interface AppState {
   projects: Project[];
+  projectMenuFilters: ProjectMenuFilters;
   categories: Category[];
   tags: Tag[];
   metrics: DashboardMetrics | null;
@@ -11,6 +14,8 @@ interface AppState {
   theme: 'light' | 'dark' | 'blue' | 'green' | 'purple' | 'orange' | 'red' | 'pink' | 'teal' | 'indigo';
   
   setProjects: (projects: Project[]) => void;
+  setProjectMenuFilters: (filters: Partial<ProjectMenuFilters>) => void;
+  clearProjectMenuFilters: () => void;
   addProject: (project: Project) => void;
   updateProject: (id: string, project: Partial<Project>) => void;
   deleteProject: (id: string) => void;
@@ -32,6 +37,7 @@ export const useStore = create<AppState>()(
   persist(
     (set) => ({
       projects: [],
+      projectMenuFilters: { customers: [], statuses: [] },
       categories: [],
       tags: [],
       metrics: null,
@@ -39,6 +45,15 @@ export const useStore = create<AppState>()(
       theme: 'blue',
 
       setProjects: (projects) => set({ projects }),
+      setProjectMenuFilters: (filters) =>
+        set((state) => ({
+          projectMenuFilters: {
+            customers: filters.customers ?? state.projectMenuFilters.customers,
+            statuses: filters.statuses ?? state.projectMenuFilters.statuses,
+          },
+        })),
+      clearProjectMenuFilters: () =>
+        set({ projectMenuFilters: { customers: [], statuses: [] } }),
   addProject: (project) => set((state) => ({ 
     projects: [project, ...state.projects] 
   })),
@@ -66,7 +81,10 @@ export const useStore = create<AppState>()(
   })),
   
       setMetrics: (metrics) => set({ metrics }),
-      setLanguage: (language) => set({ currentLanguage: language }),
+      setLanguage: (language) => {
+        set({ currentLanguage: language });
+        persistUiLocale(language);
+      },
       setTheme: (theme) => set({ theme }),
     }),
     {

@@ -151,6 +151,28 @@ export function normalizeStatusForFilter(status: string): string {
   return map[s] || s;
 }
 
+export type ProjectMenuFilters = {
+  customers: string[];
+  statuses: string[];
+};
+
+/** Фильтры бокового меню — не перезаписывают store.projects, только сужают отображение */
+export function filterProjectsByMenu(
+  projects: Project[],
+  filters: ProjectMenuFilters,
+): Project[] {
+  let result = projects;
+  if (filters.customers.length > 0) {
+    const customers = new Set(filters.customers);
+    result = result.filter((p) => customers.has(p.customer_name));
+  }
+  if (filters.statuses.length > 0) {
+    const statuses = new Set(filters.statuses.map((s) => normalizeStatusForFilter(s)));
+    result = result.filter((p) => statuses.has(normalizeStatusForFilter(p.status)));
+  }
+  return result;
+}
+
 const statusLabelsEn: Record<string, string> = {
   lead: 'Lead',
   negotiations: 'Negotiations',

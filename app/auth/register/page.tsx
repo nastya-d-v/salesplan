@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const { theme, currentLanguage } = useStore((state) => ({ theme: state.theme, currentLanguage: state.currentLanguage }));
   const colors = authThemeColors[theme] || authThemeColors.blue;
 
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -33,18 +34,25 @@ export default function RegisterPage() {
       return;
     }
 
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError(t('auth.errorInvalidInput', currentLanguage));
+      return;
+    }
+
     setLoading(true);
 
     try {
       const { error } = await supabase.auth.signUp({
-        email,
+        email: email.trim().toLowerCase(),
         password,
+        options: { data: { name: trimmedName } },
       });
 
       if (error) {
         setError(error.message);
       } else {
-        router.push('/auth/login?registered=1');
+        router.push('/auth/login');
       }
     } catch (err) {
       setError(t('auth.errorGeneric', currentLanguage));
@@ -96,6 +104,22 @@ export default function RegisterPage() {
           }}
         >
           <form onSubmit={handleRegister} className="space-y-5">
+            <div>
+              <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
+                {t('auth.name', currentLanguage)}
+              </label>
+              <input
+                type="text"
+                placeholder={t('auth.enterName', currentLanguage)}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                autoComplete="name"
+                className="w-full px-4 py-3 rounded-xl text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-offset-0 transition-all"
+                style={{ ...inputStyle, ['--tw-ring-color' as string]: colors.focusRing } as React.CSSProperties}
+              />
+            </div>
+
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: colors.title }}>
                 {t('auth.email', currentLanguage)}
