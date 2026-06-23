@@ -41,9 +41,6 @@ function ResetPasswordForm() {
       if (result.ok) {
         setReady(true);
         setChecking(false);
-        if (typeof window !== 'undefined' && window.location.hash) {
-          window.history.replaceState(null, '', window.location.pathname);
-        }
         return;
       }
 
@@ -57,11 +54,14 @@ function ResetPasswordForm() {
 
     init();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setReady(true);
-        setChecking(false);
-        setError('');
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          setReady(true);
+          setChecking(false);
+          setError('');
+        }
       }
     });
 
@@ -93,7 +93,9 @@ function ResetPasswordForm() {
       setError(
         result.error === 'password_too_short'
           ? t('auth.passwordMinLength', currentLanguage)
-          : t('auth.passwordUpdateFailed', currentLanguage),
+          : result.error === 'session_expired'
+            ? t('auth.passwordResetSessionExpired', currentLanguage)
+            : t('auth.passwordUpdateFailed', currentLanguage),
       );
     }
     setLoading(false);

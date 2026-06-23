@@ -7,7 +7,7 @@ export function getUserDisplayName(user: { email?: string | null; user_metadata?
   return user.email ?? '';
 }
 
-export function getAuthRedirectUrl(path = '/auth/reset-password'): string {
+export function getAuthRedirectUrl(path = '/auth/callback?next=/auth/reset-password'): string {
   if (typeof window !== 'undefined') {
     return `${window.location.origin}${path}`;
   }
@@ -24,6 +24,16 @@ function parseAuthParams(): URLSearchParams {
   return merged;
 }
 
+function clearAuthParamsFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  window.history.replaceState(null, '', window.location.pathname);
+}
+
+async function hasValidUserSession(): Promise<boolean> {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  return !error && !!user;
+}
+
 /** Обрабатывает ссылку из письма (PKCE code, hash tokens или verifyOTP). */
 export async function establishRecoverySession(): Promise<{ ok: true } | { ok: false; error: string }> {
   const params = parseAuthParams();
@@ -33,11 +43,17 @@ export async function establishRecoverySession(): Promise<{ ok: true } | { ok: f
     return { ok: false, error: authError };
   }
 
+  if (params.get('error') === 'invalid_link') {
+    return { ok: false, error: 'invalid_link' };
+  }
+
   const code = params.get('code');
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    clearAuthParamsFromUrl();
+    if (await hasValidUserSession()) return { ok: true };
+    return { ok: false, error: 'invalid_link' };
   }
 
   const accessToken = params.get('access_token');
@@ -47,7 +63,9 @@ export async function establishRecoverySession(): Promise<{ ok: true } | { ok: f
       refresh_token: params.get('refresh_token') ?? '',
     });
     if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    clearAuthParamsFromUrl();
+    if (await hasValidUserSession()) return { ok: true };
+    return { ok: false, error: 'invalid_link' };
   }
 
   const tokenHash = params.get('token_hash');
@@ -55,11 +73,14 @@ export async function establishRecoverySession(): Promise<{ ok: true } | { ok: f
     const type = params.get('type') === 'recovery' ? 'recovery' : 'email';
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    clearAuthParamsFromUrl();
+    if (await hasValidUserSession()) return { ok: true };
+    return { ok: false, error: 'invalid_link' };
   }
 
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) return { ok: true };
+  if (await hasValidUserSession()) {
+    return { ok: true };
+  }
 
   return { ok: false, error: 'invalid_link' };
 }
@@ -69,25 +90,47 @@ export async function sendPasswordResetEmail(email: string): Promise<{ ok: true 
   if (!trimmed) return { ok: false, error: 'invalid_input' };
 
   const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
-    redirectTo: getAuthRedirectUrl('/auth/reset-password'),
+    redirectTo: getAuthRedirectUrl('/auth/callback?next=/auth/reset-password'),
   });
 
   if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
 
+const UPDATE_PASSWORD_TIMEOUT_MS = 20_000;
+
 export async function updatePassword(password: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const trimmed = password.trim();
   if (trimmed.length < 6) return { ok: false, error: 'password_too_short' };
 
-  const { error } = await supabase.auth.updateUser({ password: trimmed });
-  if (error) return { ok: false, error: error.message };
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    return { ok: false, error: 'session_expired' };
+  }
+
+  const updatePromise = supabase.auth.updateUser({ password: trimmed });
+  const timeoutPromise = new Promise<{ error: { message: string } }>((resolve) => {
+    setTimeout(() => resolve({ error: { message: 'timeout' } }), UPDATE_PASSWORD_TIMEOUT_MS);
+  });
+
+  const { error } = await Promise.race([updatePromise, timeoutPromise]);
+  if (error) {
+    const message = error.message.toLowerCase();
+    if (message.includes('session') || message.includes('jwt') || message.includes('not authenticated')) {
+      return { ok: false, error: 'session_expired' };
+    }
+    if (message === 'timeout') {
+      return { ok: false, error: 'session_expired' };
+    }
+    return { ok: false, error: error.message };
+  }
+
   return { ok: true };
 }
 
 export async function deleteOwnAccount(): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return { ok: false, error: 'not_authenticated' };
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return { ok: false, error: 'not_authenticated' };
 
   const { error } = await supabase.rpc('delete_own_account');
   if (error) {

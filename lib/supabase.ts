@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 let _client: SupabaseClient | null = null;
 
@@ -9,9 +10,7 @@ function getSupabase(): SupabaseClient {
   if (!url || !key) {
     throw new Error('Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local');
   }
-  const fetchNoCache = (input: RequestInfo | URL, init?: RequestInit) =>
-    fetch(input, { ...init, cache: 'no-store' });
-  _client = createClient(url, key, { global: { fetch: fetchNoCache } });
+  _client = createBrowserClient(url, key);
   return _client;
 }
 
@@ -30,7 +29,10 @@ export async function getSession() {
 }
 
 export async function getCurrentUser() {
-  const session = await getSession();
-  if (!session) return null;
-  return session.user;
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user) return null;
+  return user;
 }
