@@ -7,7 +7,7 @@ import ContractCard from '@/components/ContractCard';
 import { supabase, getCurrentUser } from '@/lib/supabase';
 import { projectService } from '@/lib/services/projectService';
 import { useStore } from '@/lib/store';
-import { calculateProjectMetrics, formatCurrency, getThemeAccentColor, getStatusLabelForDisplay, normalizeStatusForFilter, filterProjectsByMenu } from '@/lib/utils';
+import { calculateProjectMetrics, formatCurrency, getThemeAccentColor, getStatusLabelForDisplay, normalizeStatusForFilter, filterProjectsByMenu, getActiveProjects } from '@/lib/utils';
 import { getUserDisplayName } from '@/lib/authUtils';
 import { t } from '@/lib/i18n';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -85,6 +85,11 @@ export default function DashboardPage() {
     if (!statusFilter && !hasMenuFilter) return metrics;
     return calculateProjectMetrics(filteredProjects);
   }, [metrics, statusFilter, filteredProjects, hasMenuFilter]);
+
+  const financialProjects = useMemo(
+    () => getActiveProjects(filteredProjects),
+    [filteredProjects],
+  );
 
   const themeColors: Record<string, { button: string; buttonHover: string; dialogBg: string; dialogHeader: string }> = {
     'blue': { button: 'bg-blue-600', buttonHover: 'hover:bg-blue-700', dialogBg: 'bg-blue-100', dialogHeader: 'from-blue-200 to-blue-100' },
@@ -440,7 +445,7 @@ export default function DashboardPage() {
               <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-200">
                 <p className="text-xs text-gray-500 uppercase tracking-wider mb-4">{t('dashboard.customerDistribution', currentLanguage)}</p>
 
-                {projects.length > 0 ? (
+                {financialProjects.length > 0 ? (
                   <div className="flex flex-col items-center py-4">
                     {/* Calculate customer distribution */}
                     {(() => {
@@ -448,7 +453,7 @@ export default function DashboardPage() {
                       const customerMap = new Map<string, number>();
                       let totalAmount = 0;
 
-                      projects.forEach(project => {
+                      financialProjects.forEach(project => {
                         const current = customerMap.get(project.customer_name) || 0;
                         customerMap.set(project.customer_name, current + project.amount);
                         totalAmount += project.amount;
@@ -531,8 +536,8 @@ export default function DashboardPage() {
               </div>
 
               {/* Top Customer Card */}
-              {projects.length > 0 && (() => {
-                const topProject = projects.reduce((prev, current) => 
+              {financialProjects.length > 0 && (() => {
+                const topProject = financialProjects.reduce((prev, current) => 
                   prev.amount > current.amount ? prev : current
                 );
                 return (

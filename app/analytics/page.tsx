@@ -94,7 +94,10 @@ export default function AnalyticsPage() {
   };
 
   const getRevenueData = () => {
-    const topProjects = projects.sort((a, b) => b.amount - a.amount).slice(0, 5);
+    const topProjects = projects
+      .filter((p) => p.is_active)
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
     return topProjects.map(p => ({
       name: p.contract_name.substring(0, 15),
       revenue: p.amount,

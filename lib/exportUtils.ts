@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { Project } from './types';
+import { getActiveProjects } from './utils';
 
 const statusLabelsMap: Record<string, string> = {
   'lead': 'Лид/Инициализация',
@@ -133,14 +134,15 @@ export function exportToExcel(projects: Project[], filename: string = 'contracts
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Контракты');
 
   // Добавляем лист с информацией
+  const activeProjects = getActiveProjects(projects);
   const summaryData = [
     ['ОТЧЕТ ПО КОНТРАКТАМ'],
     [''],
     [`Дата: ${new Date().toLocaleDateString('ru-RU')}`],
     [`Всего контрактов: ${projects.length}`],
-    [`Общая сумма: ${formatCurrency(projects.reduce((sum, p) => sum + p.amount, 0))}`],
-    [`Общие затраты: ${formatCurrency(projects.reduce((sum, p) => sum + p.contractor_costs, 0))}`],
-    [`Общая прибыль: ${formatCurrency(projects.reduce((sum, p) => sum + (p.amount - p.contractor_costs), 0))}`],
+    [`Общая сумма: ${formatCurrency(activeProjects.reduce((sum, p) => sum + p.amount, 0))}`],
+    [`Общие затраты: ${formatCurrency(activeProjects.reduce((sum, p) => sum + p.contractor_costs, 0))}`],
+    [`Общая прибыль: ${formatCurrency(activeProjects.reduce((sum, p) => sum + (p.amount - p.contractor_costs), 0))}`],
   ];
 
   const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);

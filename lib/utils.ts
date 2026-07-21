@@ -43,8 +43,12 @@ export function formatDate(date: Date | string): string {
   })
 }
 
+export function getActiveProjects(projects: Project[]): Project[] {
+  return projects.filter((p) => p.is_active)
+}
+
 export function calculateProjectMetrics(projects: Project[]): DashboardMetrics {
-  const activeProjects = projects.filter(p => p.is_active)
+  const activeProjects = getActiveProjects(projects)
   const projectsByStatus: Record<ProjectStatus, number> = {
     'lead': 0,
     'negotiations': 0,
@@ -88,13 +92,16 @@ export function calculateProjectMetrics(projects: Project[]): DashboardMetrics {
       // Инициализируем неизвестный статус
       projectsByStatus[mappedStatus as ProjectStatus] = 1
     }
+  })
+
+  activeProjects.forEach((project) => {
     totalRevenue += project.amount
     totalExpenses += project.contractor_costs
     totalProbability += project.probability
   })
 
   const totalProfit = totalRevenue - totalExpenses
-  const avgProbability = projects.length > 0 ? totalProbability / projects.length : 0
+  const avgProbability = activeProjects.length > 0 ? totalProbability / activeProjects.length : 0
 
   return {
     totalProjects: projects.length,
