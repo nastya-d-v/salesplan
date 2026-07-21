@@ -361,31 +361,30 @@ export default function DashboardPage() {
                     <button
                       type="button"
                       onClick={() => pickStatusFilter(null)}
-                      className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start bg-slate-100 text-slate-700 ${statusFilter === null ? 'ring-2 ring-offset-2 ring-slate-400' : ''}`}
+                      className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start bg-slate-100 text-slate-700 ${statusFilter === null ? 'ring-2 ring-offset-2 ring-slate-400' : ''}`}
                     >
-                      <span className="w-2 h-2 rounded-full bg-slate-500 flex-shrink-0"></span>
                       {t('dashboard.all', currentLanguage)}: {statusBreakdownMetrics!.totalProjects}
                     </button>
                     {Object.entries(statusBreakdownMetrics!.projectsByStatus).map(([status, count]) => {
                       if (count === 0) return null;
                       
-                      const statusColors: Record<string, { bg: string; text: string; dot: string; ring: string }> = {
-                        'lead': { bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-500', ring: 'ring-blue-400' },
-                        'negotiations': { bg: 'bg-purple-100', text: 'text-purple-700', dot: 'bg-purple-500', ring: 'ring-purple-400' },
-                        'Commercial Proposal': { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500', ring: 'ring-amber-400' },
-                        'commercial': { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500', ring: 'ring-amber-400' },
-                        'waiting': { bg: 'bg-orange-100', text: 'text-orange-700', dot: 'bg-orange-500', ring: 'ring-orange-400' },
-                        'Signed': { bg: 'bg-emerald-100', text: 'text-emerald-700', dot: 'bg-emerald-500', ring: 'ring-emerald-400' },
-                        'Execution': { bg: 'bg-cyan-100', text: 'text-cyan-700', dot: 'bg-cyan-500', ring: 'ring-cyan-400' },
-                        'Completed': { bg: 'bg-red-100', text: 'text-red-700', dot: 'bg-red-500', ring: 'ring-red-400' },
-                        'completed': { bg: 'bg-red-100', text: 'text-red-700', dot: 'bg-red-500', ring: 'ring-red-400' },
+                      const statusColors: Record<string, { bg: string; text: string; ring: string }> = {
+                        'lead': { bg: 'bg-blue-100', text: 'text-blue-700', ring: 'ring-blue-400' },
+                        'negotiations': { bg: 'bg-purple-100', text: 'text-purple-700', ring: 'ring-purple-400' },
+                        'Commercial Proposal': { bg: 'bg-amber-100', text: 'text-amber-700', ring: 'ring-amber-400' },
+                        'commercial': { bg: 'bg-amber-100', text: 'text-amber-700', ring: 'ring-amber-400' },
+                        'waiting': { bg: 'bg-orange-100', text: 'text-orange-700', ring: 'ring-orange-400' },
+                        'Signed': { bg: 'bg-emerald-100', text: 'text-emerald-700', ring: 'ring-emerald-400' },
+                        'Execution': { bg: 'bg-cyan-100', text: 'text-cyan-700', ring: 'ring-cyan-400' },
+                        'Completed': { bg: 'bg-red-100', text: 'text-red-700', ring: 'ring-red-400' },
+                        'completed': { bg: 'bg-red-100', text: 'text-red-700', ring: 'ring-red-400' },
                       };
                       
                       const statusKey = String(status || '').trim().toLowerCase();
                       const isWaiting = statusKey.includes('waiting');
                       const colors = statusColors[status] || statusColors[statusKey] || (isWaiting
-                        ? { bg: 'bg-orange-100', text: 'text-orange-700', dot: 'bg-orange-500', ring: 'ring-orange-400' }
-                        : { bg: 'bg-gray-100', text: 'text-gray-700', dot: 'bg-gray-500', ring: 'ring-gray-400' });
+                        ? { bg: 'bg-orange-100', text: 'text-orange-700', ring: 'ring-orange-400' }
+                        : { bg: 'bg-gray-100', text: 'text-gray-700', ring: 'ring-gray-400' });
                       const displayLabel = getStatusLabelForDisplay(status, currentLanguage);
 
                       
@@ -395,9 +394,8 @@ export default function DashboardPage() {
                           key={status}
                           type="button"
                           onClick={() => pickStatusFilter(status)}
-                          className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start ${colors.bg} ${colors.text} ${isSelected ? `ring-2 ring-offset-2 ${colors.ring}` : ''}`}
+                          className={`w-full px-3 py-1.5 rounded-full text-xs font-semibold flex items-center whitespace-nowrap transition-all cursor-pointer hover:opacity-90 justify-start ${colors.bg} ${colors.text} ${isSelected ? `ring-2 ring-offset-2 ${colors.ring}` : ''}`}
                         >
-                          <span className={`w-2 h-2 rounded-full ${colors.dot} flex-shrink-0`}></span>
                           {displayLabel}: {count}
                         </button>
                       );
